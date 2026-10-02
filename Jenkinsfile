@@ -148,6 +148,67 @@ pipeline {
             }
         }
 
+stage('Kill Stale Process') {
+    steps {
+        powershell '''
+            $port = [int]$env:APP_PORT
+
+            Write-Host "=== Checking stale processes on port $port ==="
+
+            $connections = Get-NetTCPConnection `
+                -LocalPort $port `
+                -State Listen `
+                -ErrorAction SilentlyContinue
+
+            if (-not $connections) {
+                Write-Host "Port $port is free."
+                exit 0
+            }
+
+            $pids = $connections |
+                Select-Object -ExpandProperty OwningProcess |
+                Sort-Object -Unique
+
+            foreach ($processId in $pids) {
+                Write-Host "Process $processId is listening on port $port"
+
+                try {
+                    $process = Get-Process `
+                        -Id $processId `
+                        -ErrorAction Stop
+
+                    Write-Host "Process: $($process.ProcessName)"
+                    Write-Host "Stopping PID $processId..."
+
+                    Stop-Process `
+                        -Id $processId `
+                        -Force `
+                        -ErrorAction Stop
+
+                    Write-Host "PID $processId stopped."
+                }
+                catch {
+                    Write-Host "Could not stop PID $processId"
+                    throw
+                }
+            }
+
+            Start-Sleep -Seconds 2
+
+            $remaining = Get-NetTCPConnection `
+                -LocalPort $port `
+                -State Listen `
+                -ErrorAction SilentlyContinue
+
+            if ($remaining) {
+                throw "Port $port is still occupied."
+            }
+
+            Write-Host "Port $port is now free."
+        '''
+    }
+}
+
         stage('Deploy Files') {
             steps {
                 bat '''
