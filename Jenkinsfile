@@ -205,22 +205,42 @@ pipeline {
             }
         }
 
-        stage('Install / Update Service') {
+stage('Install / Update Service') {
     steps {
         bat '''
             @echo off
 
-            echo === Installing / updating Windows service ===
+            echo =====================================
+            echo ===== Configure Flask Service ======
+            echo =====================================
 
-            python "%SERVICE_MANAGER%" install "%SERVICE_ID%" "%APP_DIR%" ^
-                --type flask ^
+            set "RUNTIME_PYTHON=%APP_DIR%\\.venv\\Scripts\\python.exe"
+
+            if not exist "%RUNTIME_PYTHON%" (
+                echo ERROR: Runtime Python not found:
+                echo %RUNTIME_PYTHON%
+                exit /b 1
+            )
+
+            echo Runtime Python:
+            echo %RUNTIME_PYTHON%
+
+            "%PYTHON_HOME%\\python.exe" "%SERVICE_MANAGER%" install ^
+                "%SERVICE_ID%" ^
+                "%APP_DIR%" ^
                 --name "%SERVICE_NAME%" ^
-                --description "%SERVICE_DESCRIPTION%" ^
-                --host "%APP_HOST%" ^
-                --port "%APP_PORT%" ^
-                --wsgi-app "%WSGI_APP%"
+                --description "Flask OAuth2 API" ^
+                --type flask ^
+                --executable "%RUNTIME_PYTHON%" ^
+                --args "-m waitress --listen=%APP_HOST%:%APP_PORT% %WSGI_APP%" ^
+                --env "PYTHONUNBUFFERED=1"
 
-            if errorlevel 1 exit /b 1
+            if errorlevel 1 (
+                echo ERROR: Service configuration failed
+                exit /b 1
+            )
+
+            echo Service configuration OK
         '''
     }
 }
