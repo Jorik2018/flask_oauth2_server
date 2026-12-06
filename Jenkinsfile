@@ -291,7 +291,6 @@ stage('Install / Update Service') {
                 "%APP_DIR%" ^
                 --name "%SERVICE_NAME%" ^
                 --description "Flask OAuth2 API" ^
-                --type flask ^
                 --executable "%RUNTIME_PYTHON%" ^
                 --args "-m waitress --listen=%APP_HOST%:%APP_PORT% %WSGI_APP%" ^
                 --env "PYTHONUNBUFFERED=1"
